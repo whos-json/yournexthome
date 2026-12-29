@@ -67,6 +67,7 @@ const goodHome = h => !!h && typeof h === 'object' && h.type in TYPES && h.price
 const sameShape = (a, b) => (Array.isArray(a) ? Array.isArray(b) && b.length === a.length && b.every(Number.isFinite) : typeof a === 'object' ? !!b && typeof b === 'object' && Object.keys(a).every(k => Number.isFinite(b[k])) : Number.isFinite(b));
 const BASE = resolve(SETTINGS, MARKET);
 const STEPS = { sell: ['home', 'owe', 'who', 'money', 'wish'], buy: ['live', 'who', 'money', 'wish'] }, stepOf = key => STEPS[st.path].indexOf(key) + 1;
+const STEP_NAMES = { home: 'Home', owe: 'Loan', live: 'Now', who: 'People', money: 'Money', wish: 'Wishes' };
 // Visitors may change estimates and typical costs for their own plan. Official rates and limits are read-only, even in an opened file.
 const GUESSES = new Set(Object.entries(SETTINGS).flatMap(([g, { items }]) => Object.entries(items).filter(([, it]) => typeof it.v === 'number' && (it.how === 'estimate' || (it.how === 'guide' && ['fees', 'timing', 'living'].includes(g)))).map(([k]) => k)));
 // Keep only known fields of the right kind, so an old or edited file cannot break the page.
@@ -251,7 +252,7 @@ function chips(path, options, o = {}) {
   const many = Array.isArray(read(path)), id = 'c-' + path.replace(/\./g, '-') + '-' + (o.tag || '');
   return el('div.chips' + (o.pics ? '.pics' : ''), { role: 'group', 'aria-label': o.label }, options.map(([v, t], i) => {
     const on = many ? read(path).includes(v) : read(path) === v;
-    return el('button.chip', { type: 'button', id: id + i, 'aria-pressed': String(on), onclick: () => { const cur = read(path); write(path, many ? (cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]) : v); o.after?.(v); draw(); } }, o.pics && building(v, 'x'), t);
+    return el('button.chip', { type: 'button', id: id + i, 'aria-pressed': String(on), onclick: () => { const cur = read(path); write(path, many ? (cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]) : v); o.after?.(v); draw(); } }, o.pics && building(o.pics[v]?.[0] || v, 'x'), o.pics?.[v] && icon(o.pics[v][1]), t);
   }));
 }
 const group = (label, ...kids) => el('div.group', null, el('span.lab', null, label), kids);
@@ -387,7 +388,7 @@ const ASK = {
   ] },
   live: { title: 'Where do you live now?', body: () => [
     switchPath('Selling a home to pay for it?', 'sell', 'Selling my home'),
-    chips('now.live', [['rent', 'Renting'], ['family', 'With family'], ['own', 'In a home I am keeping']], { label: 'Where you live now', after: v => { if (v !== 'own') { st.money.otherHomes = 0; st.money.otherLoans = 0; } else if (!st.money.otherHomes) st.money.otherHomes = 1; } }),
+    chips('now.live', [['rent', 'Renting'], ['family', 'With family'], ['own', 'In a home I am keeping']], { label: 'Where you live now', pics: { rent: ['condo', 'key'], family: ['hdb', 'heart'], own: ['landed', 'overview'] }, after: v => { if (v !== 'own') { st.money.otherHomes = 0; st.money.otherLoans = 0; } else if (!st.money.otherHomes) st.money.otherHomes = 1; } }),
     st.now.live === 'rent' && el('div.fields', null, money('now.rent', 'Rent each month', { need: 1, hint: 'You stop paying this after you move' })),
     st.now.live === 'own' && [el('div.fields', null, selectField('now.own', 'What are you keeping?', [['hdb', 'HDB flat'], ['private', 'Private home']]), numField('money.otherHomes', 'How many homes are you keeping?', { zero: 1 }), numField('money.otherLoans', 'How many still have a loan?', { zero: 1 })), checkField('now.cpfKept', 'We used CPF to pay for a home we are keeping'), el('p.note.info', null, `Keeping a home means extra stamp duty (ABSD) on the next one: ${BASE.absd.SC[1]}% for citizens buying a second home. It also lowers the most a bank can lend.`)],
     checkField('now.soldPrivate', 'We sold a private home in the last 30 months'),
@@ -426,14 +427,15 @@ const costFields = () => { const { S } = calc(), only = buyOnly(st); return el('
 
 // What we already know, shown while they answer, so every question pays off straight away.
 function soFar() {
-  const h = st.home, bits = [], { S, sl, today } = calc(), only = buyOnly(st);
-  if (!only && h.price) bits.push(['Your home', $$(h.price)]);
-  if (!only && h.price && h.loan !== null && people(st).every(p => p.cpfUsed !== null)) bits.push(['Cash in hand after selling', $$(sl.cash)], ['Back to CPF', $$(sl.cpfBack)]);
-  if (only && st.now.rent && st.now.live === 'rent') bits.push(['Rent you will stop paying', `${$$(st.now.rent)} a month`]);
-  if (people(st).every(p => p.fixed !== null && p.age)) { const y = Math.max(1, Math.floor(Math.min(S.yearsStd, S.loanAge - loanAgeOf(st)))), pay = people(st).reduce((a, p) => a + n0(p.fixed) + n0(p.variable) * (1 - S.varHaircut / 100), 0); bits.push(['Most a bank could lend', $$(loanFor(Math.max(0, pay * S.tdsr / 100 - n0(st.money.debts)), S.stressBank, y))]); }
-  if (ready()) bits.push(['Comfortable budget', $$(calc().budgets[topKind()].comfort.price)]); else if (!only && h.loan !== null && h.price) bits.push(['Your home costs a month', $$(today.total)]);
+  const h = st.home, bits = [], { S, sl } = calc(), only = buyOnly(st);
+  const sold = h.price && h.loan !== null && people(st).every(p => p.cpfUsed !== null);
+  if (!only) bits.push(['Your home', h.price && $$(h.price)], ['Cash in hand after selling', sold && $$(sl.cash)], ['Back to CPF', sold && $$(sl.cpfBack)]);
+  if (only && st.now.live === 'rent') bits.push(['Rent you will stop paying', st.now.rent && $$(st.now.rent)]);
+  let lend = null;
+  if (people(st).every(p => p.fixed !== null && p.age)) { const y = Math.max(1, Math.floor(Math.min(S.yearsStd, S.loanAge - loanAgeOf(st)))), pay = people(st).reduce((a, p) => a + n0(p.fixed) + n0(p.variable) * (1 - S.varHaircut / 100), 0); lend = $$(loanFor(Math.max(0, pay * S.tdsr / 100 - n0(st.money.debts)), S.stressBank, y)); }
+  bits.push(['Most a bank could lend', lend], ['Comfortable budget', ready() && $$(calc().budgets[topKind()].comfort.price)]);
   const kind = only ? st.wish.types[0] || 'condo' : h.type;
-  return el('aside.sofar', { 'aria-label': 'What we know so far' }, el('div.sofar-pic', null, only ? building(kind, 'x') : picture({ ...h, id: 'home', name: 'your home', src: 'home' })), bits.length ? el('dl', null, bits.map(([a, b]) => el('div', null, el('dt', null, named(a)), el('dd', null, b)))) : el('p', null, 'Your numbers build up here.'));
+  return el('aside.sofar', { 'aria-label': 'What we know so far' }, el('div.sofar-pic', null, only ? building(kind, 'x') : picture({ ...h, id: 'home', name: 'your home', src: 'home' })), el('dl', null, bits.map(([a, b]) => el('div' + (b ? '' : '.yet'), null, el('dt', null, named(a)), el('dd', null, b || el('span.sr', null, 'Not known yet'))))));
 }
 
 // ---------- shared pieces of the answers ----------
@@ -760,7 +762,7 @@ function welcome() {
   page.append(
     el('div.wrap.toy-top', null,
       el('div.say', null, el('h1', null, big, el('span', null, 'a month gets you this.')), about),
-      el('div.house', null, frame)),
+      el('div.house', null, frame, svg('0 0 100 100', GARDEN))),
     el('div.wrap.dock', null, el('div.path', null, [1500, 2000, 3000, 4000, 5000, 8000].filter(n => n > lo && n < hi).map(n => el('i', { style: `left:${spot(n) * 100}%`, 'aria-hidden': 'true' }, `$${n / 1000}k`)), walker, slider, el('span.drag', { 'aria-hidden': 'true' }, 'Drag me')),
       el('div.toy-go', null, el('div', null, el('h2', null, 'Now try it with your own numbers'), el('p', null, 'Your real budget, the loan to take, every fee and every date. Free, and nothing you type leaves this browser.'),
           el('div.row', null, el('button.link', { type: 'button', id: 'example', onclick: example }, 'See an example'), el('span.small', null, term(`Rates of ${day(MARKET.soraAsAt)}`, `${BASE.ltv[0]}% loan at ${rate.toFixed(2)}% (today's 3-month SORA plus ${BASE.floatSpread}%), over ${BASE.yearsStdHdb} years. First home, Singapore citizens.`)))),
@@ -793,15 +795,15 @@ function draw(fresh) {
   const at = document.activeElement?.id, s = st.step, main = $('main'), open = [...main.querySelectorAll('details')].map(d => d.open), same = main.dataset.step === String(s) && !fresh, count = STEPS[st.path].length;
   const q = s >= 1 && s <= count && ASK[STEPS[st.path][s - 1]];
   if (q) {
-    const way = el('div.way', { role: 'img', 'aria-label': `Question ${s} of ${count}` }, Array.from({ length: count }, (_, i) => el('i' + (i < s ? '.on' : ''))));
-    main.replaceChildren(el('div.wrap.ask', null, el('div', null, way, el('h1', null, q.title), q.body()), live(soFar)));
+    const way = el('div.way', { role: 'group', 'aria-label': `Question ${s} of ${count}` }, STEPS[st.path].map((k, i) => el('button' + (i < s ? '.on' : ''), { type: 'button', id: 'way-' + k, disabled: i + 1 > st.reached, 'aria-current': i + 1 === s ? 'step' : null, onclick: () => go(i + 1) }, STEP_NAMES[k])));
+    main.replaceChildren(el('div.wrap.ask', null, el('div', null, way, el('h1', null, q.title), q.body(), el('div.go', null, el('button.btn', { type: 'button', onclick: () => go(s - 1) }, 'Back'), el('button.btn.main', { type: 'button', id: 'next', onclick: next }, s === count ? 'See what I can afford' : 'Next'))), live(soFar)));
   } else main.replaceChildren(...[s === 0 ? welcome() : el('div.page', null, s === 11 ? ratesPage() : RESULTS[s][2]())].flat(9).filter(Boolean));
-  main.dataset.step = s; document.body.dataset.page = s === 0 ? 'start' : '';
+  main.dataset.step = s; document.body.dataset.page = s === 0 ? 'start' : q ? 'ask' : '';
   if (same) main.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
   const showNav = s >= 6 && ready();
   $('top').replaceChildren(el('div.wrap', null, el('button.logo', { type: 'button', id: 'home-link', 'aria-label': 'Next Home, back to the start', onclick: () => go(0) }, svg('0 0 40 40', LOGO), el('span', null, 'Next Home')), el('div.row', null, showNav && el('button.link', { type: 'button', id: 'edit', onclick: () => go(1) }, 'Edit answers'), s > 0 && el('button.link', { type: 'button', id: 'save-top', onclick: saveCopy }, 'Save a copy'))));
   $('nav').hidden = !showNav; $('nav').replaceChildren(...(showNav ? [el('div.wrap', null, Object.entries(RESULTS).map(([k, [t, i]]) => el('button', { type: 'button', id: 'nav-' + k, 'aria-current': Number(k) === s ? 'page' : null, onclick: () => go(Number(k)) }, icon(i), t)))] : []));
-  $('steps').replaceChildren(...(q ? [el('div.wrap', null, el('button.btn', { type: 'button', onclick: () => go(s - 1) }, 'Back'), el('button.btn.main', { type: 'button', id: 'next', onclick: next }, s === count ? 'See what I can afford' : 'Next'))] : s === 11 && !ready() ? [el('div.wrap', null, el('button.btn', { type: 'button', onclick: () => go(st.reached ? problems()[0].step : 0) }, 'Back'))] : []));
+  $('steps').replaceChildren(...(s === 11 && !ready() ? [el('div.wrap', null, el('button.btn', { type: 'button', onclick: () => go(st.reached ? problems()[0].step : 0) }, 'Back'))] : []));
   $('banner').replaceChildren(...(st.example && s ? [el('div.wrap', null, el('div.example', null, 'An example, not your own numbers.', el('button.link', { type: 'button', onclick: () => { st = blank(); changed(); go(0); } }, 'Use my own')))] : []), ...(s > 5 && (old(MARKET.sources.lenders.date) || old(MARKET.soraAsAt)) ? [el('div.wrap', null, el('p.note.warn', null, `Loan rates were last updated on ${day(MARKET.soraAsAt)}. Ask your bank for today's rates.`))] : []), ...(saveFailed ? [el('div.wrap', null, el('p.note.bad', null, 'This browser is not keeping your answers. Use "Save a copy" before you close the page.'))] : []));
   $('foot').replaceChildren(el('div.wrap', null, el('div.foot-links', null, el('button', { type: 'button', onclick: () => go(11) }, 'Rates and sources'), el('button', { type: 'button', onclick: () => $('file').click() }, 'Open a saved copy'), s > 0 && el('button', { type: 'button', onclick: () => print() }, 'Print'), el('button', { type: 'button', onclick: startOver }, 'Start over')), el('p', null, 'Estimates, not financial advice. Your answers stay in this browser.')));
   if (same && at && $(at)) $(at).focus({ preventScroll: true });
