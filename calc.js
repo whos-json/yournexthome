@@ -3,7 +3,7 @@
 
 function resolve(settings, market, changes = {}) {
   const S = {};
-  for (const g of Object.values(settings)) for (const [k, item] of Object.entries(g.items)) S[k] = changes[k] ?? item.v;
+  for (const g of Object.values(settings)) for (const [k, item] of Object.entries(g.items)) S[k] = changes[k] ?? market.rules?.[k] ?? item.v;
   return Object.assign(S, { bsd: market.bsd, absd: market.absd, ssd: market.ssd, propertyTax: market.propertyTax, propertyTaxOther: market.propertyTaxOther, incomeTax: market.incomeTax,
     mortgageDuty: market.mortgageDuty, leaseDutyPct: market.leaseDutyPct, sora: market.sora, hdbAv: market.hdbAv.av, hdbRent: market.hdbRent.by, lenders: market.lenders,
     hdbRate: changes.hdbRate ?? S.cpfRate + S.hdbMargin });

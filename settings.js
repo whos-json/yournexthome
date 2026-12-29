@@ -2,6 +2,8 @@
 // Nothing here is used directly by the maths files: the app shows each one, with its source, and lets you change it.
 // how: "official" = read on the government page or dataset named; "guide" = published guide quoting the official rule;
 //      "estimate" = typical market figure, replace it with your own quote.
+// The day a person last compared this file with the official pages. GitHub emails a reminder a year later.
+var RULES_CHECKED = '2026-12-29';
 var SETTINGS = {
   loan: { title: 'Loan rules', items: {
     tdsr: { v: 55, unit: '%', label: 'All loan payments, at most this share of income (TDSR)', how: 'official', url: 'https://www.mas.gov.sg/regulation/explainers/new-housing-loans/msr-and-tdsr-rules' },
@@ -36,7 +38,7 @@ var SETTINGS = {
     leaseAge: { v: 95, unit: 'years old', label: 'Lease should last the youngest buyer to this age for full CPF use', how: 'official', url: 'https://www.mom.gov.sg/newsroom/press-releases/2019/0509-more-flexibility-to-buy-a-home-for-life' },
     cpfAge: { v: 55, unit: 'years old', label: 'Age when CPF moves into the Retirement Account and savings above it can be taken out', how: 'guide', url: 'https://www.cpf.gov.sg/member/retirement-income' },
     leaseFloor: { v: 20, unit: 'years', label: 'No CPF at all if the lease left is this or less', how: 'official', url: 'https://www.mom.gov.sg/newsroom/press-releases/2019/0509-more-flexibility-to-buy-a-home-for-life' },
-    brs: { v: 114100, unit: '$', label: 'CPF to leave untouched before using more on a second home (Basic Retirement Sum, 2027)', how: 'official', url: 'https://www.cpf.gov.sg/member/infohub/educational-resources/what-is-the-cpf-retirement-sum' },
+    brs: { v: 114100, unit: '$', label: 'CPF to leave untouched before using more on a second home (Basic Retirement Sum)', how: 'official', url: 'https://www.cpf.gov.sg/member/infohub/educational-resources/what-is-the-cpf-retirement-sum' },
     wageCap: { v: 8000, unit: '$', label: 'Monthly pay that CPF is counted on, at most', how: 'official', url: 'https://www.cpf.gov.sg/service/article/what-is-the-ordinary-wage-ow-ceiling' },
     cpfYearCap: { v: 102000, unit: '$', label: 'Yearly pay that CPF is counted on, bonuses included, at most', how: 'official', url: 'https://cpf.gov.sg/member/faq/growing-your-savings/saving-as-an-employee/what-is-the-aw-ceiling' },
     ageTo: { v: [35, 45, 50, 55, 60, 65, 70, 200], unit: 'years old', label: 'CPF age groups, up to and including', how: 'official', url: 'https://www.cpf.gov.sg/employer/infohub/news/cpf-related-announcements/new-contribution-rates' },
@@ -113,4 +115,4 @@ var SETTINGS = {
     saveRate: { v: 1, unit: '%', label: 'Interest on savings', how: 'estimate' },
   } },
 };
-if (typeof module !== 'undefined') module.exports = { SETTINGS };
+if (typeof module !== 'undefined') module.exports = { SETTINGS, RULES_CHECKED };

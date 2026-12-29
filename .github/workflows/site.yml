@@ -1,9 +1,9 @@
-# Refreshes the rates four times a day, tests them, then publishes. Visitors can only read the result.
+# Refreshes the rates, rules and prices every day, tests them, then publishes. Visitors can only read the result.
 name: Update and publish
 on:
   push: { branches: [main] }
-  # 09:15, 15:15, 21:15 and 03:15 in Singapore. MAS publishes SORA in the morning, HDB sales appear through the day.
-  schedule: [{ cron: '15 1,7,13,19 * * *' }]
+  # 10:15 in Singapore, after MAS publishes the morning's SORA.
+  schedule: [{ cron: '15 2 * * *' }]
   workflow_dispatch:
 permissions: { contents: write, pages: write, id-token: write }
 concurrency: { group: site, cancel-in-progress: false }
@@ -42,3 +42,6 @@ jobs:
       - id: out
         if: steps.pages.outputs.on == 'true'
         uses: actions/deploy-pages@v5
+      # The site is already out by now. This only fails, and so emails the owner, when something needs a person.
+      - name: Flag figures that stopped updating
+        run: node update.mjs --check

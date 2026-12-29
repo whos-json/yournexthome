@@ -1,10 +1,11 @@
 // Pulls today's tax rates, lender packages and sale prices into data.js and areas.js.
-// Run: node update.mjs   (or double-click "Update prices.cmd")
+// Run: node update.mjs   (or double-click "Open Next Home.cmd", which also opens the app)
 // Private home prices need URA's free access key, in the URA_KEY setting or in ura-key.txt. Never put the key in any other file.
 // A source that fails keeps its last good values, and the app shows how old they are.
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const here = f => fileURLToPath(new URL(f, import.meta.url));
 const num = s => Number(String(s).replace(/[^\d.]/g, ''));
@@ -234,6 +235,37 @@ async function hdbRents(months = 6, page = 5000) {
   return { from: keep[0], to: keep.at(-1), by };
 }
 
+// The rules below were typed into settings.js by hand. These read the same rules on official pages every day, so a change is picked up.
+// A page that no longer says what we expect throws, so the last good figure stays and its date shows its age.
+const grab = (t, re, what) => { const m = re.exec(t); check(m, what + ' not found'); return m.slice(1).map(num); };
+export function parseLoanRules(t) {
+  const row = (n, cash) => grab(t, new RegExp('\\n' + n + '\\s*\\| (\\d+)% or (\\d+)%\\s*\\| ' + cash), 'loan limit row ' + n), a = row('None', '(\\d+)% \\(for LTV of \\d+%\\), (\\d+)%'), b = row('1', '(\\d+)%'), c = row('2 or more', '(\\d+)%');
+  const [msr] = grab(t, /must not exceed (\d+)% of your gross monthly income/, 'MSR'), [tdsr] = grab(t, /TDSR threshold of (\d+)%/, 'TDSR'), [ltvHdb] = grab(t, /With an HDB loan, you may borrow up to (\d+)%/, 'HDB loan limit');
+  const [yearsStd, yearsStdHdb, loanAge] = grab(t, /exceeds? (\d+) years \(or (\d+) years for HDB flats\)[\s\S]{0,80}?age of (\d+)/, 'loan length limits'), [hdbMargin] = grab(t, /Pegged at ([\d.]+)% above/, 'HDB loan margin');
+  const out = { msr, tdsr, ltv: [a[0], b[0], c[0]], ltvLong: [a[1], b[1], c[1]], minCash: [a[2], b[2], c[2]], minCashLong: [a[3], b[2], c[2]], ltvHdb, yearsStd, yearsStdHdb, loanAge, hdbMargin };
+  check(msr < tdsr && tdsr < 100 && a[0] > b[0] && b[0] > c[0] && a[0] > a[1] && hdbMargin < 1 && loanAge > 50, 'loan rules look wrong');
+  return out;
+}
+export const parseCpfRate = t => { const [cpfRate] = grab(t, /Ordinary Account interest rate\s+Interest rate from [^:]+: ([\d.]+)%/, 'Ordinary Account rate'); check(cpfRate >= 1 && cpfRate < 10, 'Ordinary Account rate looks wrong'); return { cpfRate }; };
+// Next year's sum is used from October, as a move takes months.
+export const parseBrs = (t, today) => { const year = new Date(Date.parse(today) + 90 * 864e5).getUTCFullYear(), [brs] = grab(t.slice(t.lastIndexOf('Your BRS is')), new RegExp('\\n' + year + '[^|\\n]*\\s*\\| \\$([\\d,]+)'), 'Basic Retirement Sum for ' + year); check(brs > 100000 && brs < 400000, 'Basic Retirement Sum looks wrong'); return { brs }; };
+// CPF gives the split into accounts only in a PDF, so a new table is flagged here and typed in by hand.
+export function checkCpfShare(t, { ownPct }) {
+  const sec = t.slice(t.lastIndexOf('Contribution rates from 1')), [year] = grab(sec, /^Contribution rates from 1 \w+ (\d{4})/, 'CPF contribution year');
+  if (year < num(/\d{4}/.exec(ownPct.label)[0])) return {};
+  const now = ['55 and below', 'Above 55 to 60', 'Above 60 to 65', 'Above 65 to 70', 'Above 70'].map(g => grab(sec, new RegExp(g + '\\s*\\| [\\d.]+\\s*\\| ([\\d.]+)'), 'CPF share ' + g)[0]);
+  check(String(now) === String(ownPct.v.slice(3)), `CPF rates changed in ${year}: update ownPct and oaPct in settings.js`); return {};
+}
+export function parseGrants(t, { ehg, ehgTo }) {
+  const [top] = grab(t, /\nEligible for up to \$([\d,]+) in EHG/, 'Enhanced Housing Grant'), [ceiling] = grab(t, /\nMonthly household income ceiling: \$([\d,]+)/, 'grant income ceiling'), [grantWith, grantNear] = grab(t, /\nMarried couples\/ families\s*\|\s*\$([\d,]+)\s*\|\s*\$([\d,]+)/, 'Proximity Housing Grant');
+  check(top === ehg.v[0] && ceiling === ehgTo.v.at(-1), 'the Enhanced Housing Grant changed: update ehg and ehgTo in settings.js');
+  check(grantWith >= grantNear && grantNear > 0 && grantWith < 200000, 'Proximity Housing Grant looks wrong');
+  return { grantWith, grantNear };
+}
+export const parseGst = t => { const [gst] = grab(t, /current GST rate in Singapore is ([\d.]+)%/, 'GST'); check(gst >= 5 && gst < 25, 'GST looks wrong'); return { gst }; };
+export const parseRelief = t => { const relief = grab(t, /Below 55\s*\| \$([\d,]+)\s*\|\s*55 to 59\s*\| \$([\d,]+)\s*\|\s*60 and above\s*\| \$([\d,]+)/, 'earned income relief'); check(relief[0] <= relief[1] && relief[1] <= relief[2], 'earned income relief looks wrong'); return { relief }; };
+export const parseAbsdMonths = t => { const [absdMonths] = grab(t, /is sold within (\d+) months after/, 'time to sell for ABSD back'); check(absdMonths >= 1 && absdMonths <= 36, 'time to sell for ABSD back looks wrong'); return { absdMonths }; };
+
 // Write to a temporary file first, so an interrupted run never leaves half a file.
 function save(file, text) { writeFileSync(here(file + '.tmp'), text); renameSync(here(file + '.tmp'), here(file)); }
 
@@ -241,7 +273,25 @@ async function main() {
   const old = existsSync(here('data.js')) ? vm.runInNewContext(readFileSync(here('data.js'), 'utf8') + ';MARKET', {}) : { sources: {} };
   const data = { ...old, sources: { ...old.sources } };
   const today = new Date().toISOString().slice(0, 10), uraKey = (process.env.URA_KEY || (existsSync(here('ura-key.txt')) ? readFileSync(here('ura-key.txt'), 'utf8') : '')).trim();
+  const { SETTINGS, RULES_CHECKED } = createRequire(import.meta.url)('./settings.js'), typed = Object.assign({}, ...Object.values(SETTINGS).map(g => g.items));
+  // Run last on GitHub: stops with an error, which emails the owner, when something needs a person.
+  if (process.argv.includes('--check')) {
+    const age = d => (Date.parse(today) - Date.parse(d)) / 864e5, late = Object.values(old.sources).filter(s => age(s.date) > 7).map(s => `${s.name}: not updated since ${s.date}`);
+    if (age(RULES_CHECKED) > 365) late.push(`Rules no page lets us read were last checked by hand on ${RULES_CHECKED}: check settings.js, then change RULES_CHECKED`);
+    for (const l of late) console.log('::error::' + l);
+    process.exitCode = late.length ? 1 : 0; return;
+  }
+  data.rules = { ...old.rules };
+  const cpf = 'https://www.cpf.gov.sg/', rule = (name, url, parse) => [name, url, async u => Object.assign(data.rules, parse(toText(await (await get(u)).text())))];
   const jobs = {
+    loanRules: rule('Loan limits: LTV, TDSR, MSR (MoneySense, by MAS)', 'https://www.moneysense.gov.sg/buying-a-property-how-much-can-you-afford/', parseLoanRules),
+    cpfRate: rule('CPF Ordinary Account interest', cpf + 'member/growing-your-savings/earning-higher-returns/earning-attractive-interest', parseCpfRate),
+    brs: rule('CPF Basic Retirement Sum', cpf + 'member/infohub/educational-resources/what-is-the-cpf-retirement-sum', t => parseBrs(t, today)),
+    cpfShare: rule('CPF contribution rates', cpf + 'employer/employer-obligations/how-much-cpf-contributions-to-pay', t => checkCpfShare(t, typed)),
+    grants: rule('Enhanced and Proximity Housing Grants (CPF)', cpf + 'member/infohub/educational-resources/a-guide-to-enhanced-cpf-housing-and-proximity-grant', t => parseGrants(t, typed)),
+    gst: rule('GST (IRAS)', 'https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/basics-of-gst/current-gst-rates', parseGst),
+    relief: rule('Earned income relief (IRAS)', typed.relief.url, parseRelief),
+    absdMonths: rule('ABSD refund for married couples (IRAS)', typed.absdMonths.url, parseAbsdMonths),
     stampDuty: ['IRAS stamp duty rates', 'https://www.iras.gov.sg/quick-links/tax-rates/stamp-duty', async u => Object.assign(data, parseStampDuty(toText(await (await get(u)).text())))],
     propertyTax: ['IRAS property tax rates', 'https://www.iras.gov.sg/taxes/property-tax/property-owners/property-tax-rates', async u => { const t = toText(await (await get(u)).text()); data.propertyTax = parsePropertyTax(t); data.propertyTaxOther = parsePropertyTax(t, true); }],
     incomeTax: ['IRAS income tax rates', 'https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-residency-and-tax-rates/individual-income-tax-rates', async u => { data.incomeTax = parseIncomeTax(toText(await (await get(u)).text())); }],
@@ -265,7 +315,7 @@ async function main() {
       console.log(`OK      ${name}`);
     } catch (e) {
       failed++;
-      console.log(`FAILED  ${name}: ${e.message}. ${old.sources[key] ? `Keeping figures from ${old.sources[key].date}.` : 'No earlier figures to fall back on.'}`);
+      console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}FAILED  ${name}: ${e.message}. ${old.sources[key] ? `Keeping figures from ${old.sources[key].date}.` : 'No earlier figures to fall back on.'}`);
     }
   };
   // Different sites at the same time, but one request at a time to each site.

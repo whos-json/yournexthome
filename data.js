@@ -40,6 +40,46 @@ var MARKET = {
    "name": "SORA, the rate floating loans follow (MAS)",
    "url": "https://eservices.mas.gov.sg/statistics/dir/domesticinterestrates.aspx",
    "date": "2026-12-29"
+  },
+  "cpfRate": {
+   "name": "CPF Ordinary Account interest",
+   "url": "https://www.cpf.gov.sg/member/growing-your-savings/earning-higher-returns/earning-attractive-interest",
+   "date": "2026-12-29"
+  },
+  "loanRules": {
+   "name": "Loan limits: LTV, TDSR, MSR (MoneySense, by MAS)",
+   "url": "https://www.moneysense.gov.sg/buying-a-property-how-much-can-you-afford/",
+   "date": "2026-12-29"
+  },
+  "gst": {
+   "name": "GST (IRAS)",
+   "url": "https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/basics-of-gst/current-gst-rates",
+   "date": "2026-12-29"
+  },
+  "brs": {
+   "name": "CPF Basic Retirement Sum",
+   "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/what-is-the-cpf-retirement-sum",
+   "date": "2026-12-29"
+  },
+  "relief": {
+   "name": "Earned income relief (IRAS)",
+   "url": "https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/earned-income-relief",
+   "date": "2026-12-29"
+  },
+  "absdMonths": {
+   "name": "ABSD refund for married couples (IRAS)",
+   "url": "https://www.iras.gov.sg/taxes/stamp-duty/for-property/appeals-refunds-reliefs-and-remissions/common-stamp-duty-remissions-and-reliefs-for-property/remission-of-absd-for-a-married-couple",
+   "date": "2026-12-29"
+  },
+  "cpfShare": {
+   "name": "CPF contribution rates",
+   "url": "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay",
+   "date": "2026-12-29"
+  },
+  "grants": {
+   "name": "Enhanced and Proximity Housing Grants (CPF)",
+   "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/a-guide-to-enhanced-cpf-housing-and-proximity-grant",
+   "date": "2026-12-29"
   }
  },
  "bsd": [
@@ -825,5 +865,45 @@ var MARKET = {
    null,
    36
   ]
- ]
+ ],
+ "rules": {
+  "cpfRate": 2.5,
+  "msr": 30,
+  "tdsr": 55,
+  "ltv": [
+   75,
+   45,
+   35
+  ],
+  "ltvLong": [
+   55,
+   25,
+   15
+  ],
+  "minCash": [
+   5,
+   25,
+   25
+  ],
+  "minCashLong": [
+   10,
+   25,
+   25
+  ],
+  "ltvHdb": 75,
+  "yearsStd": 30,
+  "yearsStdHdb": 25,
+  "loanAge": 65,
+  "hdbMargin": 0.1,
+  "gst": 9,
+  "brs": 114100,
+  "relief": [
+   1000,
+   6000,
+   8000
+  ],
+  "absdMonths": 6,
+  "grantWith": 30000,
+  "grantNear": 20000
+ }
 };

@@ -120,8 +120,8 @@ const HDB_AREAS = (() => {
 })();
 const PRIVATE_AREAS = PRIVATE_SALES.rows.map(r => ({ id: `area|D${r.d}|${r.type}|${r.beds}`, src: 'area', type: r.type, flat: null, district: r.d, name: `${districtName(r.d)} ${{ condo: 'condo', ec: 'EC', landed: 'landed home' }[r.type]}`, sold: `${title(r.name)}, ${monthName(r.month)}`, price: r.price, lo: r.lo, hi: r.hi, sqft: r.sqft, lease: r.lease, beds: r.beds, n: r.n }));
 const AREAS = [...HDB_AREAS, ...PRIVATE_AREAS];
-// The saved examples go stale, so they disappear after a month.
-const EXAMPLES_OK = (Date.parse(TODAY) - Date.parse(GURU_LISTINGS.date)) / 864e5 <= 30;
+// The saved examples go stale, so they disappear after two weeks.
+const EXAMPLES_OK = (Date.parse(TODAY) - Date.parse(GURU_LISTINGS.date)) / 864e5 <= 14;
 const GURU = EXAMPLES_OK ? GURU_LISTINGS.rows.map(r => ({ ...r, id: r.url, src: 'guru', beds: r.beds ?? null })) : [];
 const old = date => (Date.parse(TODAY) - Date.parse(date)) / 864e5 > 14;
 const forMaths = h => ({ ...h, lease: h.lease ?? 99, sqft: h.sqft || 1000 });
@@ -321,7 +321,7 @@ function readPaste(text) {
 function addListings(text) {
   const { listings, problem } = readPaste(text);
   if (!listings.length) return { ok: false, text: problem };
-  const had = new Set(st.listings.map(l => l.id)), fresh = listings.map(l => ({ ...l, src: 'mine', id: `mine|${l.name}|${l.price}|${l.sqft}` })).filter(l => goodHome(l) && !had.has(l.id));
+  const had = new Set(st.listings.map(l => l.id)), fresh = listings.map(l => ({ ...l, src: 'mine', on: TODAY, id: `mine|${l.name}|${l.price}|${l.sqft}` })).filter(l => goodHome(l) && !had.has(l.id));
   if (!fresh.length) return { ok: true, text: 'You already added these homes.' };
   st.listings = [...fresh, ...st.listings].slice(0, 200); tab = 'all'; changed();
   const fits = matches(fresh, { ...st.wish, show: 'comfort' }).shown.length;
@@ -494,10 +494,11 @@ const buyBar = (h, e, action) => { const total = h.price + e.fees, rest = Math.m
 function card(x) {
   const { h, deal, level } = x, picked = st.pick?.id === h.id, low = level !== 'no' && !deal.blocked && planFor(h).low < 0;
   return el('article.home' + (picked ? '.picked' : ''), null, el('div.shot', null, picture(h), h.src === 'area' && el('span.stamp', null, 'Sold'), heart(h)),
-    el('div.price', null, el('b', null, $$(h.price)), deal.blocked ? el('span.tag.bad', null, 'Not open to you') : tag(level)), el('h3', null, nameOf(h)), el('p.soft', null, `${facts(h)}, ${leaseText(h.lease)}`), h.src === 'area' && el('p.soft.small', null, basis(h)),
+    el('div.price', null, el('b', null, $$(h.price)), deal.blocked ? el('span.tag.bad', null, 'Not open to you') : tag(level)), el('h3', null, nameOf(h)), el('p.soft', null, `${facts(h)}, ${leaseText(h.lease)}`), h.src === 'area' && el('p.soft.small', null, basis(h)), h.on && old(h.on) && el('p.small.warn-text', null, `You added this on ${day(h.on)}. It may be sold by now.`),
     deal.blocked ? el('p.small.warn-text', null, deal.blocked + '.') : el('dl.pay', null, [['Each month', $$(deal.monthly)], [level === 'no' ? 'Short by' : 'Savings left', $$(level === 'no' ? deal.short : deal.cashLeft)]].map(([a, b]) => el('div', null, el('dt', null, named(a)), el('dd', null, b)))),
     low && el('p.small.warn-text', null, 'Short of cash for a while during the move. See the plan.'),
-    el('button.btn', { type: 'button', 'aria-label': 'See the numbers for ' + h.name, onclick: () => details(h) }, 'See the numbers'));
+    el('button.btn', { type: 'button', 'aria-label': 'See the numbers for ' + h.name, onclick: () => details(h) }, 'See the numbers'),
+    h.src === 'area' && !deal.blocked && el('p.today', null, outside(liveSearch({ type: h.type === 'ec' ? 'condo' : h.type, ec: h.type === 'ec' && 'only', towns: [h.town], districts: h.district ? [h.district] : [], price: h.price * 1.05, beds: h.beds }), "See today's listings like this", 'link')));
 }
 
 // ---------- overview: the street ----------
@@ -529,7 +530,7 @@ function working() {
 let showCount = 9, tab = GURU.length || st.listings.length ? 'all' : 'areas';
 const filterText = () => { const w = st.wish; return [w.types.length ? w.types.map(t => TYPES[t]).join(', ') : 'Any type', w.beds ? `${w.beds}+ bedrooms` : '', w.sqft ? `${w.sqft}+ sq ft` : '', w.places.length ? (w.places.length > 2 ? `${w.places.length} areas` : w.places.join(', ')) : 'all areas', { comfort: 'comfortable for you', stretch: 'with a stretch', all: 'every price' }[w.show]].filter(Boolean).join(', '); };
 function homesPage() {
-  return [el('section.wrap', null, el('div.find', null, el('div', null, el('h1', null, 'Find your home'), el('p.soft', null, 'Search PropertyGuru with your budget filled in. Copy the results page, paste it here, and we check every home for you.')), live(() => el('div.row', null, searches().map(s => outside(s.url, `Search ${HOMES_UP[s.type].replace(/^[CL]/, c => c.toLowerCase())}${s.price ? ` up to ${short(Math.ceil(s.price / 1e4) * 1e4)}` : ''}`, 'btn.main')), el('button.btn', { type: 'button', id: 'paste-open', onclick: pasteSheet }, 'Paste what you found'))))),
+  return [el('section.wrap', null, el('div.find', null, el('div', null, el('h1', null, 'Find your home'), el('p.soft', null, 'Search PropertyGuru with your budget filled in. Those results are always up to date. Copy the page, paste it here, and we check every home. Use "Save Search" there to hear about new ones.')), live(() => el('div.row', null, searches().map(s => outside(s.url, `Search ${HOMES_UP[s.type].replace(/^[CL]/, c => c.toLowerCase())}${s.price ? ` up to ${short(Math.ceil(s.price / 1e4) * 1e4)}` : ''}`, 'btn.main')), el('button.btn', { type: 'button', id: 'paste-open', onclick: pasteSheet }, 'Paste what you found'))))),
     el('div.wrap', null, el('div.tools', null, el('div.tabs', { role: 'group', 'aria-label': 'Which homes' }, [['all', 'For sale'], ['areas', 'Last sold'], ['saved', 'Shortlist']].map(([k, t]) => el('button', { type: 'button', id: 'tab-' + k, 'aria-pressed': String(tab === k), onclick: () => { tab = k; showCount = 9; draw(); } }, k === 'saved' ? live(() => `Shortlist (${st.saved.length})`, 'span') : t))), el('details.filter', null, el('summary', null, icon('filter'), live(filterText, 'span')), el('div.bar', null, !buyOnly(st) && selectField('wish.dir', 'Compared with now', [['any', 'Everything'], ['up', 'Upgrade'], ['same', 'Similar'], ['down', 'Downgrade']]), selectField('wish.beds', 'Bedrooms', BEDS), selectField('wish.sqft', 'Smallest size', SIZES), selectField('wish.show', 'Show', [['comfort', 'Comfortable'], ['stretch', 'With a stretch'], ['all', 'Every price']]), selectField('wish.sort', 'Sort by', [['best', 'Best match'], ['cheap', 'Lowest monthly'], ['big', 'Biggest'], ['saved', 'Most savings left']])),
         group('Type of home', chips('wish.types', Object.entries(TYPES), { label: 'Types wanted' })), areaChips())),
       live(() => (tab === 'saved' ? shortlist() : tab === 'areas' ? lastSoldList() : forSale())))];
@@ -544,7 +545,7 @@ function nothing(all, closer) {
 function forSale() {
   const mine = matches(st.listings), guru = matches(GURU);
   return [st.listings.length > 0 && [mine.shown.length ? el('div.cards', null, mine.shown.slice(0, showCount).map(card)) : nothing(mine.all, 'None of the homes you pasted fit your filters.'), moreButton(mine.shown.length - showCount), el('button.link', { type: 'button', id: 'clear-mine', onclick: () => { if (confirm('Remove all the homes you pasted? Your shortlist stays.')) { st.listings = []; changed(); draw(); } } }, `Clear my ${plural(st.listings.length, 'pasted home')}`)],
-    GURU.length > 0 && [el('p.soft.listed', null, `PropertyGuru listings saved on ${day(GURU_LISTINGS.date)}. Search above for today's.`), guru.shown.length ? el('div.cards', null, guru.shown.slice(0, showCount).map(card)) : nothing(guru.all, 'No saved listing is in these areas. Search PropertyGuru above.'), moreButton(guru.shown.length - showCount)],
+    GURU.length > 0 && [el('p.soft.listed', null, `PropertyGuru listings saved on ${day(GURU_LISTINGS.date)}. Some may be sold, so search above for today's.`), guru.shown.length ? el('div.cards', null, guru.shown.slice(0, showCount).map(card)) : nothing(guru.all, 'No saved listing is in these areas. Search PropertyGuru above.'), moreButton(guru.shown.length - showCount)],
     !GURU.length && !st.listings.length && empty('Your listings go here', 'Search PropertyGuru above, copy the results page and paste it. We work out the loan, fees and savings for every home on it.')];
 }
 function lastSoldList() {
@@ -721,9 +722,9 @@ function ratesPage() {
   const HOW = { official: ['.good', 'Official page'], guide: ['', 'Published guide'], estimate: ['.warn', 'Estimate'] }, unit = (it, v) => (it.unit === '$' ? (v < 10 ? '$' + v : $$(v)) : it.unit === '%' ? v + '%' : `${v} ${it.unit}`);
   const shown = it => (Array.isArray(it.v) ? it.v.map(v => (v === 200 && it.unit === 'years old' ? 'older' : unit(it, v))).join(', ') : typeof it.v === 'object' ? Object.entries(it.v).map(([n, v]) => el('div', null, el('span.small.soft', null, (FLATS[n] || title(n)) + ' '), unit(it, v))) : unit(it, it.v));
   const guess = (k, it) => el('div.inputs', null, el('input', { id: 'r-' + k, type: 'number', step: 'any', min: 0, 'aria-label': it.label, value: st.rates[k] ?? it.v, onchange: e => { const v = Number(e.target.value); if (e.target.value === '' || !Number.isFinite(v) || v < 0) { e.target.value = st.rates[k] ?? it.v; return; } st.rates[k] = v; changed(); draw(); } }), el('span.small.soft', null, it.unit));
-  const rows = g => Object.entries(g.items).map(([k, it]) => el('tr', null, el('td', null, it.label), el('td.r', null, GUESSES.has(k) ? guess(k, it) : shown(it)), el('td.r', null, el('span.tag' + HOW[it.how][0], null, HOW[it.how][1]), it.url && el('small', null, el('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open source')))));
+  const rows = g => Object.entries(g.items).map(([k, it]) => el('tr', null, el('td', null, it.label), el('td.r', null, GUESSES.has(k) ? guess(k, it) : shown({ ...it, v: MARKET.rules?.[k] ?? it.v })), el('td.r', null, el('span.tag' + HOW[it.how][0], null, HOW[it.how][1]), it.how === 'official' && el('small.soft', null, MARKET.rules?.[k] !== undefined ? 'Read every day' : `Checked ${day(RULES_CHECKED)}`), it.url && el('small', null, el('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open source')))));
   return [el('section.wrap.page-head', null, el('h1', null, 'Rates and sources'), el('p', null, `Today's 3-month SORA is ${MARKET.sora['3M']}%, published by MAS on ${day(MARKET.soraAsAt)}.`)),
-    el('div.wrap', null, table('Checked every day', ['Source', 'Last checked'], Object.values(MARKET.sources).map(s => el('tr', null, el('td', null, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name)), el('td.r', null, day(s.date), old(s.date) && el('span.tag.warn', null, 'May be out of date'))))),
+    el('div.wrap', null, table('Read every day', ['Source', 'Last checked'], Object.values(MARKET.sources).map(s => el('tr', null, el('td', null, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name)), el('td.r', null, day(s.date), old(s.date) && el('span.tag.warn', null, 'May be out of date'))))),
       el('h2', null, 'Your guesses'), el('p.soft', null, 'Changes here affect only your plan, in this browser.'), [SETTINGS.future, SETTINGS.moving].map(g => table(g.title, ['Figure', 'Value', 'Where it comes from'], rows(g))),
       Object.keys(st.rates).length > 0 && el('button.btn', { type: 'button', id: 'put-back', onclick: () => { st.rates = {}; changed(); draw(); } }, 'Undo my changes'),
       more('Estate photos', el('p.soft', null, 'All from Wikimedia Commons, cropped to fit and slightly brightened. Unless named, they show the area, not the exact block.'), el('ul.credits', null, [...Object.values(ESTATES.towns).flat(), ...ESTATES.landed, ...ESTATES.heroes].filter((p, i, all) => all.findIndex(q => q.file === p.file) === i).map(p => el('li', null, el('a', { href: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file), target: '_blank', rel: 'noopener noreferrer' }, p.file.replace(/\.jpe?g$/i, '')), ` by ${p.by}, ${p.licence}`)))),

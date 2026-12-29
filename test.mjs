@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { districtPrices, parseIncomeTax, parsePropertyTax, parseRate, parseSora, parseStampDuty } from './update.mjs';
+import { checkCpfShare, districtPrices, parseAbsdMonths, parseBrs, parseCpfRate, parseGrants, parseGst, parseIncomeTax, parseLoanRules, parseRelief, parsePropertyTax, parseRate, parseSora, parseStampDuty } from './update.mjs';
 const require = createRequire(import.meta.url);
 const C = require('./calc.js'), P = require('./parse.js'), { SETTINGS } = require('./settings.js');
 const load = (f, name) => vm.runInNewContext(readFileSync(new URL(f, import.meta.url), 'utf8') + ';' + name, {});
 const MARKET = load('data.js', 'MARKET'), SALES = load('areas.js', 'HDB_SALES'), GURU = existsSync(new URL('listings.js', import.meta.url)) ? load('listings.js', 'GURU_LISTINGS') : { rows: [] };
 
 // Fixed rates, so these tests check the maths and keep passing when live rates change.
-const fixed = { ...structuredClone(MARKET),
+const fixed = { ...structuredClone(MARKET), rules: {},
   bsd: [[180000, 1], [180000, 2], [640000, 3], [500000, 4], [1500000, 5], [null, 6]],
   absd: { SC: [0, 20, 30], SPR: [5, 30, 35], FR: [60, 60, 60] },
   ssd: [{ from: '2017-03-11', to: '2025-07-03', bands: [[1, 12], [2, 8], [3, 4]] }, { from: '2025-07-04', to: null, bands: [[1, 16], [2, 12], [3, 8], [4, 4]] }],
@@ -108,10 +108,27 @@ const tests = {
     assert.equal(u, 'https://www.propertyguru.com.sg/property-for-sale?listingType=sale&propertyTypeGroup=H&maxPrice=990000&bedrooms=3&bedrooms=4&bedrooms=5&minSize=900&hdbEstate=24&hdbEstate=17');
     assert.match(P.liveSearch({ type: 'condo', districts: [9, 18, 18], price: 1291000 }), /maxPrice=1300000&districtCode=D09&districtCode=D18$/);
   },
+  'rules are read from official pages, and a changed page is never guessed at': () => {
+    const ms = 'x\nYour monthly loan instalment must not exceed 30% of your gross monthly income. not exceed the TDSR threshold of 55%.\nNone\n | 75% or 55%\n | 5% (for LTV of 75%), 10% (for LTV of 55%)\n | \n1\n | 45% or 25%\n | 25%\n | \n2 or more\n | 35% or 15%\n | 25%\n | \nApply the lowest LTV limit if the loan tenure exceeds 30 years (or 25 years for HDB flats) or the loan period extends beyond the borrower\'s age of 65 years.\nWith an HDB loan, you may borrow up to 75% of the price. Pegged at 0.1% above the prevailing CPF interest rate';
+    const loan = parseLoanRules(ms), typed = Object.assign({}, ...Object.values(SETTINGS).map(g => g.items));
+    for (const [k, v] of Object.entries(loan)) assert.deepEqual(v, typed[k].v, k);
+    assert.deepEqual(parseLoanRules(ms.replace('45% or 25%', '40% or 20%')).ltv, [75, 40, 35]);
+    assert.throws(() => parseLoanRules(ms.replace('45% or 25%', 'lower'))); assert.throws(() => parseLoanRules(ms.replace('75% or 55%', '15% or 55%')));
+    assert.equal(parseCpfRate('Ordinary Account interest rate\nInterest rate from 1 January 2027 to 31 March 2027: 2.75% per annum').cpfRate, 2.75);
+    const sums = 'Your BRS is\n | Your FRS is\n | |\n2026\n | $110,200\n | $220,400\n | |\n2027\n | $114,100\n | $228,200\n';
+    assert.equal(parseBrs(sums, '2026-06-01').brs, 110200); assert.equal(parseBrs(sums, '2026-12-29').brs, 114100); assert.throws(() => parseBrs(sums, '2027-12-29'));
+    const share = (year, x) => `Contribution rates from 1 January ${year}\n55 and below\n | 17\n | 20\n | 37\nAbove 55 to 60\n | 16\n | ${x}\n | 35\nAbove 60 to 65\n | 12.5\n | 13\n | 25\nAbove 65 to 70\n | 9\n | 7.5\n | 16.5\nAbove 70\n | 7.5\n | 5\n | 12.5\n`;
+    checkCpfShare(share(2026, 18), typed); checkCpfShare(share(2027, 19), typed); assert.throws(() => checkCpfShare(share(2028, 20), typed), /update ownPct/);
+    const grants = '\nEligible for up to $120,000 in EHG\nMonthly household income ceiling: $9,000*\nMarried couples/ families\n |\n $30,000\n |\n $20,000\n |';
+    assert.deepEqual(parseGrants(grants, typed), { grantWith: 30000, grantNear: 20000 }); assert.throws(() => parseGrants(grants.replace('120,000', '130,000'), typed), /update ehg/);
+    assert.equal(parseGst('The current GST rate in Singapore is 9%.').gst, 9); assert.equal(parseAbsdMonths('is sold within 6 months after').absdMonths, 6);
+    assert.deepEqual(parseRelief('Below 55\n | $1,000\n | \n55 to 59\n | $6,000\n | \n60 and above\n | $8,000').relief, [1000, 6000, 8000]);
+    for (const f of [parseLoanRules, parseCpfRate, parseGst, parseRelief, parseAbsdMonths]) assert.throws(() => f('a page that changed its layout'));
+    const live = C.resolve(SETTINGS, { ...fixed, rules: { tdsr: 50 } }); assert.equal(live.tdsr, 50); assert.equal(live.msr, 30);
+  },
   'income tax matches the IRAS table totals': () => {
     for (const [pay, tax] of [[40000, 550], [80000, 3350], [120000, 7950], [200000, 21150], [320000, 44550], [1000000, 199150]]) near(C.tiered(pay, S.incomeTax), tax, 0.01);
     near(C.incomeTax({ age: 38, cit: 'SC', fixed: 7000 }, S), C.tiered(7000 * 0.8 * 12 - 1000, S.incomeTax), 0.01);
-    assert.equal(JSON.stringify(MARKET.incomeTax), JSON.stringify(S.incomeTax));
     assert.throws(() => parseIncomeTax('a page that changed its layout'));
   },
   'comfortable never means a loan into retirement': () => {
@@ -365,6 +382,9 @@ const tests = {
     const known = ESTATES.heroes.filter(h => SALES.rows.some(r => r[1] === h.town && r[2] === h.flat && r[4].startsWith(h.street) && new RegExp(h.block).test(r[3])));
     assert.ok(known.length >= 5, 'the first page needs at least five estates with a recent sale');
     for (const bad of ['', '//evil.com/x.jpg', '0/0b/../../x.jpg', 'a/aa/x.svg', 'a/aa/x.jpg?y']) assert.equal(P.estateUrl(bad), null, bad);
+  },
+  'every page script can be read by a browser': () => {
+    for (const f of ['settings', 'data', 'areas', 'calc', 'parse', 'estates', 'art', 'app']) new vm.Script(readFileSync(new URL(f + '.js', import.meta.url), 'utf8'), { filename: f + '.js' });
   },
   'data files are usable': () => {
     assert.ok(SALES.rows.length > 1000 && MARKET.sora['3M'] > 0 && MARKET.lenders.length >= 5);
