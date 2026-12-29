@@ -1,0 +1,7 @@
+dist/
+*.tmp
+next-home-*.json
+# Your URA key stays on this PC
+ura-key.txt
+# The saved PropertyGuru listings stay on this PC
+listings.js
