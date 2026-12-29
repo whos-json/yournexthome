@@ -27,8 +27,18 @@ jobs:
           git add data.js areas.js private.js
           git diff --cached --quiet || (git commit -m "Update rates and prices" && git push)
       - run: node build.mjs
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      # Until Pages is switched on in the repository settings, refresh the figures and stop here.
+      - id: pages
+        run: |
+          on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          [ "$on" = true ] || echo "::notice::Not published: Pages is off in the repository settings"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/configure-pages@v6
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/upload-pages-artifact@v5
         with: { path: dist }
       - id: out
+        if: steps.pages.outputs.on == 'true'
         uses: actions/deploy-pages@v5
