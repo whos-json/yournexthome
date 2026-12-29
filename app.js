@@ -298,13 +298,13 @@ function right(input) { input.removeAttribute('aria-invalid'); const f = input.c
 const listingUrl = h => (h.src !== 'area' && h.url && safeUrl(h.url)) || '';
 const nameOf = h => { const link = listingUrl(h); return link ? outside(link, h.name, 'name') : h.name; };
 // Photos of the estate around a home, openly licensed, from Wikimedia Commons. The same home always gets the same one.
-const townOf = h => (h.type === 'hdb' ? h.town : ALL_PLACES.find(p => p[2].includes(h.district) && ESTATES.towns[p[1]])?.[1]);
-const estateOf = h => { const town = townOf(h), own = h.type === 'landed' ? ESTATES.landed : ESTATES.towns[town]; return own?.length ? { ...own[[...h.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % own.length], place: h.type === 'landed' ? 'A landed estate' : `${title(town)} area` } : null; };
+const townOf = h => (h.type === 'hdb' ? h.town : (places => places.find(p => String(h.name).toUpperCase().includes(p[1])) || places[0])(ALL_PLACES.filter(p => p[2].includes(h.district) && ESTATES.towns[p[1]]))?.[1]);
+const estateOf = h => { if (h.estate) return { ...h.estate, place: /^(Block|Waterway|The )/.test(h.name) ? h.name : `${h.name} area` }; const town = townOf(h), own = h.type === 'landed' ? ESTATES.landed : ESTATES.towns[town]; return own?.length ? { ...own[[...h.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % own.length], place: h.type === 'landed' ? 'A landed estate' : `${h.type === 'hdb' ? title(town) : districtName(h.district)} area` } : null; };
 // What a home looks like from the street: its estate, or a drawing if there is no photo or you are offline.
 function picture(h, inside) {
-  const e = inside ? null : estateOf(h), src = inside ? photoUrl(h.photo) : e && estateUrl(e.src), link = listingUrl(h), box = link ? el('a.photo', { href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Open the listing for ${h.name}` }) : el('div.photo'), plain = () => { box.classList.remove('wait'); box.classList.add('drawn'); if (inside) box.remove(); else box.replaceChildren(building(h.type, placeName(h), blockNo(h))); };
+  const e = inside ? null : estateOf(h), src = inside ? photoUrl(h.photo) : e && estateUrl(e.src), link = listingUrl(h), box = link ? el('a.photo', { href: link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': h.src === 'hero' ? `See homes for sale near ${h.name}` : `Open the listing for ${h.name}` }) : el('div.photo'), plain = () => { box.classList.remove('wait'); box.classList.add('drawn'); if (inside) box.remove(); else box.replaceChildren(building(h.type, placeName(h), blockNo(h))); };
   if (!src) plain();
-  else box.classList.add('wait'), box.append(el('img', { src, alt: inside ? `Photo of ${h.name}` : e.place, loading: 'lazy', decoding: 'async', onload: ev => { ev.target.classList.add('in'); box.classList.remove('wait'); }, referrerpolicy: 'no-referrer', onerror: plain }), el('span.credit', null, inside ? 'Photo: PropertyGuru' : `${e.place}. Photo: ${e.by}`));
+  else box.classList.add('wait'), box.append(el('img', { src, alt: inside ? `Photo of ${h.name}` : e.place, loading: 'lazy', decoding: 'async', onload: ev => { ev.target.classList.add('in'); box.classList.remove('wait'); }, referrerpolicy: 'no-referrer', onerror: plain }), el('span.credit', null, !inside && el('span.where', null, `${e.place}. `), `Photo: ${inside ? 'PropertyGuru' : e.by}`));
   return box;
 }
 
@@ -724,21 +724,24 @@ function ratesPage() {
     el('div.wrap', null, table('Checked every day', ['Source', 'Last checked'], Object.values(MARKET.sources).map(s => el('tr', null, el('td', null, el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.name)), el('td.r', null, day(s.date), old(s.date) && el('span.tag.warn', null, 'May be out of date'))))),
       el('h2', null, 'Your guesses'), el('p.soft', null, 'Changes here affect only your plan, in this browser.'), [SETTINGS.future, SETTINGS.moving].map(g => table(g.title, ['Figure', 'Value', 'Where it comes from'], rows(g))),
       Object.keys(st.rates).length > 0 && el('button.btn', { type: 'button', id: 'put-back', onclick: () => { st.rates = {}; changed(); draw(); } }, 'Undo my changes'),
-      more('Estate photos', el('p.soft', null, 'All from Wikimedia Commons, cropped to fit. They show the area, not the exact block.'), el('ul.credits', null, [...Object.values(ESTATES.towns).flat(), ...ESTATES.landed].map(p => el('li', null, el('a', { href: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file), target: '_blank', rel: 'noopener noreferrer' }, p.file.replace(/\.jpe?g$/i, '')), ` by ${p.by}, ${p.licence}`)))),
+      more('Estate photos', el('p.soft', null, 'All from Wikimedia Commons, cropped to fit and slightly brightened. Unless named, they show the area, not the exact block.'), el('ul.credits', null, [...Object.values(ESTATES.towns).flat(), ...ESTATES.landed, ...ESTATES.heroes].filter((p, i, all) => all.findIndex(q => q.file === p.file) === i).map(p => el('li', null, el('a', { href: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file), target: '_blank', rel: 'noopener noreferrer' }, p.file.replace(/\.jpe?g$/i, '')), ` by ${p.by}, ${p.licence}`)))),
       el('h2', null, 'Rules and typical costs'), el('p.soft', null, 'Official rules are fixed. Typical costs, such as agent and lawyer fees, are yours to change once you have a quote.'), Object.values(SETTINGS).filter(g => g !== SETTINGS.future && g !== SETTINGS.moving).map(g => more(g.title, table(g.title, ['Figure', 'Value', 'Where it comes from'], rows(g), { hide: 1 }))))];
 }
 
 // The first screen is a toy: walk the little house along the street and see the real home each monthly payment gets you.
 let strolled = false;
 function stroll() {
-  const S = calc().S, rate = S.sora['3M'] + S.floatSpread, all = [...GURU, ...AREAS].filter(h => h.price && h.name).map(h => { const years = h.type === 'hdb' ? S.yearsStdHdb : S.yearsStd, loan = h.price * S.ltv[0] / 100; return { h, years, pay: pmt(loan, rate, years), down: h.price - loan + bsd(h.price, S) }; }).sort((x, y) => x.pay - y.pay);
-  // Fifteen homes spread along the street. A listing with a photo wins its spot over a past sale.
-  const lo = all[0].pay, hi = all.at(-1).pay, stops = [];
-  for (let i = 0; i < 15; i++) { const from = lo * (hi / lo) ** (i / 15), to = lo * (hi / lo) ** ((i + 1) / 15), here = all.filter(x => x.pay >= from - 1 && x.pay <= to + 1 && !stops.some(s => s.h.name === x.h.name)), x = here.find(y => y.h.src === 'guru') || here[0]; if (x) stops.push(x); }
-  return { stops, rate, lo: Math.floor(stops[0].pay / 50) * 50, hi: Math.ceil(stops.at(-1).pay / 50) * 50 };
+  const S = calc().S, rate = S.sora['3M'] + S.floatSpread, years = S.yearsStdHdb;
+  const stops = ESTATES.heroes.map((e, i) => {
+    const rows = HDB_SALES.rows.filter(r => r[1] === e.town && r[2] === e.flat && r[4].startsWith(e.street) && new RegExp(e.block).test(r[3])); if (!rows.length) return null;
+    const last = lastSold(rows), price = last[8], loan = price * S.ltv[0] / 100;
+    const h = { id: 'hero' + i, src: 'hero', type: 'hdb', flat: e.flat, town: e.town, name: e.name, estate: e, price, sold: `${addressOf(last)}, ${monthName(last[0])}`, sqft: Math.round(last[6] * 10.7639), beds: FLAT_BEDS[e.flat], url: liveSearch({ type: 'hdb', towns: [e.town], price: price * 1.05 }) };
+    return { h, i, pay: pmt(loan, rate, years), down: price - loan + bsd(price, S) };
+  }).filter(Boolean).sort((x, y) => x.pay - y.pay);
+  return { stops, rate, lo: Math.floor(stops[0].pay / 50) * 50, hi: Math.ceil(stops.at(-1).pay / 50) * 50, best: stops.find(s => s.h.name === 'Tampines North') || stops.at(-1) };
 }
 function welcome() {
-  const started = st.reached > 0, { stops, rate, lo, hi } = stroll();
+  const started = st.reached > 0, { stops, rate, lo, hi, best } = stroll();
   const begin = path => { if (started && (st.path !== path || st.example)) setPath(path); else { st.path = path; memo = null; go(1); } };
   const example = () => { if (started && !st.example && !confirm('This replaces your answers with an example. Save a copy first if you want to keep them. Continue?')) return; st = EXAMPLE(); changed(); go(6); };
   const arrow = () => { const s = svg('0 0 24 24', '<path d="m9 5 7 7-7 7"/>'); s.classList.add('icon'); return s; }, pickCard = (id, head, path, first) => el('button' + (first ? '.first' : ''), { type: 'button', id, onclick: () => begin(path) }, head, arrow());
@@ -749,21 +752,22 @@ function welcome() {
     const pay = amount(at), x = stops.filter(s => s.pay <= pay + 25).at(-1) || stops[0], h = x.h;
     big.textContent = $$(pay); slider.style.setProperty('--at', at); page.style.setProperty('--at', at); slider.setAttribute('aria-valuetext', `${$$(pay)} a month: ${h.name}, ${$$(h.price)}`);
     walker.classList.toggle('back', at < last - .0005 || (at <= last && walker.classList.contains('back'))); last = at; walker.classList.add('walk'); clearTimeout(rest); rest = setTimeout(() => walker.classList.remove('walk'), 160);
-    if (x === now) return; now = x; document.body.dataset.kind = h.type;
+    if (x === now) return; now = x; document.body.dataset.kind = ['hdb', 'condo', 'ec', 'landed'][x.i % 4];
     const pic = picture(h); frame.append(pic); while (frame.children.length > 2) frame.firstChild.remove(); setTimeout(() => { while (frame.children.length > 1) frame.firstChild.remove(); }, 500);
-    about.replaceChildren(el('p', null, el('b', null, nameOf(h)), ' ', el('span', null, `${facts(h)}, ${h.src === 'area' ? `sold for ${$$(h.price)} in ${h.sold.split(', ').at(-1)}` : `asking ${$$(h.price)}`}`)), el('p', null, `Plus about ${short(x.down)} up front in cash and CPF.`));
+    about.replaceChildren(el('p', null, el('b', null, nameOf(h)), ' ', el('span', null, `${facts(h)}, sold for ${$$(h.price)} in ${h.sold.split(', ').at(-1)}`)), el('p', null, `Plus about ${short(x.down)} up front in cash and CPF.`));
   };
   const slider = el('input', { type: 'range', id: 'stroll', min: 0, max: 1000, value: 0, 'aria-label': 'Monthly payment', onkeydown: e => { const d = { ArrowRight: 25, ArrowUp: 25, ArrowLeft: -25, ArrowDown: -25 }[e.key]; if (d) { e.preventDefault(); e.target.value = Number(e.target.value) + d; e.target.dispatchEvent(new Event('input')); } }, oninput: e => { strolled = true; page.classList.add('played'); show(e.target.value / 1000); } });
   page.append(
     el('div.wrap.toy-top', null,
       el('div.say', null, el('h1', null, big, el('span', null, 'a month gets you this.')), about),
       el('div.house', null, frame)),
-    el('div.wrap.dock', null, el('div.path', null, [1000, 2000, 3000, 5000, 8000, 12000, 20000].filter(n => n > lo && n < hi).map(n => el('i', { style: `left:${spot(n) * 100}%`, 'aria-hidden': 'true' }, short(n))), walker, slider, el('span.drag', { 'aria-hidden': 'true' }, 'Drag me')),
+    el('div.wrap.dock', null, el('div.path', null, [1500, 2000, 3000, 4000, 5000, 8000].filter(n => n > lo && n < hi).map(n => el('i', { style: `left:${spot(n) * 100}%`, 'aria-hidden': 'true' }, `$${n / 1000}k`)), walker, slider, el('span.drag', { 'aria-hidden': 'true' }, 'Drag me')),
       el('div.toy-go', null, el('div', null, el('h2', null, 'Now try it with your own numbers'), el('p', null, 'Your real budget, the loan to take, every fee and every date. Free, and nothing you type leaves this browser.'),
-          el('div.row', null, el('button.link', { type: 'button', id: 'example', onclick: example }, 'See an example'), el('span.small', null, term(`Rates of ${day(MARKET.soraAsAt)}`, `${BASE.ltv[0]}% loan at ${rate.toFixed(2)}% (today's 3-month SORA plus ${BASE.floatSpread}%), over ${BASE.yearsStdHdb} years for HDB and ${BASE.yearsStd} for private homes. First home, Singapore citizens.`)))),
+          el('div.row', null, el('button.link', { type: 'button', id: 'example', onclick: example }, 'See an example'), el('span.small', null, term(`Rates of ${day(MARKET.soraAsAt)}`, `${BASE.ltv[0]}% loan at ${rate.toFixed(2)}% (today's 3-month SORA plus ${BASE.floatSpread}%), over ${BASE.yearsStdHdb} years. First home, Singapore citizens.`)))),
         el('div.picks', null, started && el('button.first', { type: 'button', id: 'carry-on', onclick: () => go(ready() ? 6 : problems()[0].step) }, 'Carry on', arrow()), pickCard('start-sell', "I'm selling", 'sell', !started), pickCard('start-buy', "I'm just buying", 'buy')))));
   // It takes a short walk by itself the first time, so people see that it moves.
-  const goal = spot(Math.min(hi, Math.max(lo, 3500))), put = at => { slider.value = Math.round(at * 1000); show(at); };
+  for (const s of stops) new Image().src = estateUrl(s.h.estate.src);
+  const goal = Math.min(1, spot(best.pay) + .004), put = at => { slider.value = Math.round(at * 1000); show(at); };
   if (CALM || strolled) put(goal); else { put(0); const t0 = performance.now(), step = t => { if (strolled || !slider.isConnected && t - t0 > 500) return; const p = Math.min(1, (t - t0) / 3200); put(goal * (1 - (1 - p) ** 2)); if (p < 1) requestAnimationFrame(step); else strolled = true; }; requestAnimationFrame(step); }
   return page;
 }

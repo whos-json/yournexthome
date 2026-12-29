@@ -361,7 +361,9 @@ const tests = {
   'every estate photo has an address, an author, a licence and a real town': () => {
     const { ESTATES } = require('./estates.js'), towns = new Set(SALES.rows.map(r => r[1]));
     for (const [town, list] of Object.entries(ESTATES.towns)) { assert.ok(towns.has(town), town); assert.ok(list.length); }
-    for (const p of [...Object.values(ESTATES.towns).flat(), ...ESTATES.landed]) assert.ok(P.estateUrl(p.src) && p.file && p.by && p.licence, p.file);
+    for (const p of [...Object.values(ESTATES.towns).flat(), ...ESTATES.landed, ...ESTATES.heroes]) assert.ok(P.estateUrl(p.src) && p.file && p.by && p.licence, p.file);
+    const known = ESTATES.heroes.filter(h => SALES.rows.some(r => r[1] === h.town && r[2] === h.flat && r[4].startsWith(h.street) && new RegExp(h.block).test(r[3])));
+    assert.ok(known.length >= 5, 'the first page needs at least five estates with a recent sale');
     for (const bad of ['', '//evil.com/x.jpg', '0/0b/../../x.jpg', 'a/aa/x.svg', 'a/aa/x.jpg?y']) assert.equal(P.estateUrl(bad), null, bad);
   },
   'data files are usable': () => {
