@@ -4,82 +4,82 @@ var MARKET = {
   "stampDuty": {
    "name": "IRAS stamp duty rates",
    "url": "https://www.iras.gov.sg/quick-links/tax-rates/stamp-duty",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "propertyTax": {
    "name": "IRAS property tax rates",
    "url": "https://www.iras.gov.sg/taxes/property-tax/property-owners/property-tax-rates",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "lenders": {
    "name": "Bank home loan packages (PropertyKanguru; no government list exists)",
    "url": "https://propertykanguru.com/tools/home-loan-rates/",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "hdb": {
    "name": "HDB resale transactions (data.gov.sg)",
    "url": "https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "annualValue": {
    "name": "HDB typical annual values (IRAS, data.gov.sg)",
    "url": "https://data.gov.sg/datasets/d_48143be392f1ed22f0700835212e5a60/view",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "incomeTax": {
    "name": "IRAS income tax rates",
    "url": "https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-residency-and-tax-rates/individual-income-tax-rates",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "rents": {
    "name": "HDB rents by town (data.gov.sg)",
    "url": "https://data.gov.sg/datasets/d_c9f57187485a850908655db0e8cfe651/view",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "sora": {
    "name": "SORA, the rate floating loans follow (MAS)",
    "url": "https://eservices.mas.gov.sg/statistics/dir/domesticinterestrates.aspx",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "cpfRate": {
    "name": "CPF Ordinary Account interest",
    "url": "https://www.cpf.gov.sg/member/growing-your-savings/earning-higher-returns/earning-attractive-interest",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "loanRules": {
    "name": "Loan limits: LTV, TDSR, MSR (MoneySense, by MAS)",
    "url": "https://www.moneysense.gov.sg/buying-a-property-how-much-can-you-afford/",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "gst": {
    "name": "GST (IRAS)",
    "url": "https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/basics-of-gst/current-gst-rates",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "brs": {
    "name": "CPF Basic Retirement Sum",
    "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/what-is-the-cpf-retirement-sum",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "relief": {
    "name": "Earned income relief (IRAS)",
    "url": "https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/earned-income-relief",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "absdMonths": {
    "name": "ABSD refund for married couples (IRAS)",
    "url": "https://www.iras.gov.sg/taxes/stamp-duty/for-property/appeals-refunds-reliefs-and-remissions/common-stamp-duty-remissions-and-reliefs-for-property/remission-of-absd-for-a-married-couple",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "cpfShare": {
    "name": "CPF contribution rates",
    "url": "https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   },
   "grants": {
    "name": "Enhanced and Proximity Housing Grants (CPF)",
    "url": "https://www.cpf.gov.sg/member/infohub/educational-resources/a-guide-to-enhanced-cpf-housing-and-proximity-grant",
-   "date": "2026-12-31"
+   "date": "2027-01-01"
   }
  },
  "bsd": [
